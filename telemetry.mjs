@@ -1,0 +1,29 @@
+export const HEADER = 'elapsed_ms,keyword,confidence,latency_ms';
+export const MAX_BYTES = 1_000_000;
+export function parseCSV(source) {
+  const lines = source.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+  if (lines.shift() !== HEADER) throw Error('Header must be ' + HEADER);
+  if (!lines.length || lines.length > 10000) throw Error('Expected 1 to 10,000 detections.');
+  let prior = -1;
+  return lines.map((line, i) => {
+    const parts = line.split(',').map(v => v.trim());
+    const [time, keyword, score, duration] = parts;
+    const [elapsed, confidence, latency] = [time, score, duration].map(Number);
+    if (parts.length !== 4 || !/^\d{1,12}$/.test(time) || elapsed < prior ||
+      !/^[a-z][a-z0-9_-]{0,31}$/i.test(keyword) ||
+      ![score, duration].every(v => /^\d+(\.\d+)?$/.test(v ?? '')) ||
+      confidence > 1 || latency <= 0 || latency > 60000) throw Error('Invalid detection on line ' + (i + 2) + '.');
+    prior = elapsed;
+    return { elapsed, keyword, confidence, latency };
+  });
+}
+export function summarize(events) {
+  if (!events.length) return null;
+  const latencies = events.map(e => e.latency).sort((a,b) => a-b);
+  const percentile = p => latencies[Math.ceil(p * latencies.length) - 1];
+  return { count: events.length, confidence: events.reduce((s,e) => s + e.confidence,0) / events.length, p50: percentile(.5), p95: percentile(.95) };
+}
+export const sample = parseCSV(HEADER + '\n' + Array.from({length:36}, (_,i) => [
+  i*450, ['start','stop','left','right','idle'][i%5],
+  ((72 + i*17%28)/100).toFixed(2), (13 + i*23%88/10).toFixed(1)
+].join(',')).join('\n'));

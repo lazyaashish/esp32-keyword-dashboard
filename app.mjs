@@ -1,0 +1,53 @@
+import { MAX_BYTES, parseCSV, sample, summarize } from './telemetry.mjs';
+const get = id => document.getElementById(id);
+let timer;
+let generation = 0;
+const textNode = (tag, text) => Object.assign(document.createElement(tag), {textContent:text});
+function render(events) {
+  const m = summarize(events);
+  get('metrics').replaceChildren();
+  for (const [label, value] of [
+    ['Detections', m ? m.count : '—'],
+    ['Mean confidence', m ? (m.confidence*100).toFixed(1)+'%' : '—'],
+    ['p50 latency', m ? m.p50.toFixed(1)+' ms' : '—'],
+    ['p95 latency', m ? m.p95.toFixed(1)+' ms' : '—']
+  ]) {
+    const tile = document.createElement('div');
+    tile.append(textNode('dt',label),textNode('dd',value));
+    get('metrics').append(tile);
+  }
+  get('rows').replaceChildren(...events.slice(-12).reverse().map(e => {
+    const row = document.createElement('tr');
+    row.append(...[(e.elapsed/1000).toFixed(2)+' s', e.keyword, (100*e.confidence).toFixed(1)+'%', e.latency.toFixed(1)+' ms'].map(v => textNode('td',v)));
+    return row;
+  }));
+}
+function stop() { clearInterval(timer); return ++generation; }
+function status(text) { get('status').textContent = text; }
+function loadSample() {
+  stop(); render(sample); status('Synthetic sample · 36 detections · not hardware data.');
+}
+get('sample').addEventListener('click',loadSample);
+get('replay').addEventListener('click',() => {
+  stop(); let i=0;
+  render([]); status('Replaying synthetic sample, at accelerated speed.');
+  timer=setInterval(() => {
+    render(sample.slice(0,++i));
+    if (i===sample.length) { stop(); status('Replay complete · synthetic sample.'); }
+  },130);
+});
+get('file').addEventListener('change',async event => {
+  const file=event.target.files[0]; event.target.value='';
+  if (!file) return;
+  const request=stop();
+  status('Reading CSV locally…');
+  try {
+    if (file.size>MAX_BYTES) throw Error('File is larger than 1 MB.');
+    const rows=parseCSV(await file.text());
+    if (request!==generation) return;
+    render(rows); status('Imported '+rows.length+' detections. Nothing uploaded.');
+  } catch (error) {
+    if (request===generation) status('Import failed: '+error.message+' Previous data kept.');
+  }
+});
+loadSample();

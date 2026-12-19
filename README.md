@@ -1,0 +1,19 @@
+# Edge Signal Lab
+
+A browser-only companion dashboard inspired by a team ESP32 keyword-spotting project. This demo was built with AI assistance for Aashish Raj's portfolio. It includes synthetic telemetry, not firmware, audio, a trained model, or a reproduction of the team's results.
+
+Load or replay synthetic detections, or import telemetry from a device/exporter you control. The browser computes mean confidence and nearest-rank p50/p95 latency on the full dataset. The event table shows the latest 12 detections. Confidence scores do not measure accuracy. No imports are uploaded or persisted.
+
+## Start
+
+Serve this directory with `python3 -m http.server 8000` and open `http://localhost:8000`. No build step or runtime dependencies. For GitHub Pages, publish the repository root from the default branch. Run `node --test telemetry.test.mjs` for the parser/summary tests.
+
+## CSV contract
+
+Plain UTF-8 CSV (commas, no quoted fields), at most 1 MB and 10,000 events. Elapsed time is a nonnegative integer in milliseconds in nondecreasing order. Keywords use letters, digits, underscores or hyphens and begin with a letter. Confidence is in [0,1]. Inference latency is in milliseconds, greater than zero and no more than 60,000.
+
+```csv
+elapsed_ms,keyword,confidence,latency_ms
+0,start,0.91,14.2
+450,stop,0.88,19.3
+```
