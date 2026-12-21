@@ -6,7 +6,7 @@ Load or replay synthetic detections, or import telemetry from a device/exporter 
 
 ## Start
 
-Serve this directory with `python3 -m http.server 8000` and open `http://localhost:8000`. No build step or runtime dependencies. For GitHub Pages, publish the repository root from the default branch. Run `node --test telemetry.test.mjs` for the parser/summary tests.
+Serve this directory with `python3 -m http.server 8000` and open `http://localhost:8000`. No build step or runtime dependencies. For GitHub Pages, publish the repository root from the default branch. Run `node --test` for the parser, summary, and mock-DOM entry-point tests (Node.js 20 or newer).
 
 ## CSV contract
 

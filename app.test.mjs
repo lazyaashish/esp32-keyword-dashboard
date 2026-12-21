@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {test} from 'node:test';
+
+test('HTML entry point keeps comparison and download usable after an invalid import', async t => {
+  const html = await readFile(new URL('./index.html', import.meta.url), 'utf8');
+  let download;
+  let blob;
+  let clickedAfterAppend = false;
+  function element() {
+    return {
+      children: [],
+      handlers: {},
+      append(...nodes) { this.children.push(...nodes); },
+      replaceChildren(...nodes) { this.children = nodes; },
+      addEventListener(name, handler) { this.handlers[name] = handler; },
+      remove() { this.removed = true; },
+      click() {
+        clickedAfterAppend = document.body.children.includes(this);
+        download = this.download;
+      },
+    };
+  }
+  const ids = new Map([...html.matchAll(/id="([^"]+)"/g)].map(([,id]) => [id, element()]));
+  const get = id => ids.get(id);
+  const click = id => get(id).handlers.click();
+  t.mock.method(URL, 'createObjectURL', value => { blob = value; return 'blob:synthetic-test'; });
+  t.mock.method(URL, 'revokeObjectURL', () => {});
+  t.mock.method(globalThis, 'setTimeout', callback => { callback(); return 0; });
+  globalThis.document = {getElementById: get, createElement: element, body: element()};
+  t.after(() => { delete globalThis.document; });
+  const entry = html.match(/<script type="module" src="([^"]+)"/)?.[1];
+  assert.ok(entry, 'HTML references an entry module');
+  await import(new URL(entry, import.meta.url));
+
+  assert.equal(get('download').disabled, true);
+  click('download');
+  assert.equal(download, undefined);
+  click('example');
+  assert.equal(get('download').disabled, false);
+  assert.equal(get('comparison-rows').children.length, 4);
+  const comparisonStatus = get('comparison-status').textContent;
+  const renderedSummary = get('comparison-rows').children;
+
+  const target = {
+    value: 'synthetic-test.csv',
+    files: [{size: 15, text: async () => 'bad,header\n1,2'}],
+  };
+  await get('file').handlers.change({target});
+  assert.equal(target.value, '');
+  assert.match(get('status').textContent, /Import failed:.*Previous data kept/);
+  assert.equal(get('comparison-status').textContent, comparisonStatus);
+  assert.equal(get('comparison-rows').children, renderedSummary);
+  assert.equal(get('download').disabled, false);
+
+  click('download');
+  assert.equal(download, 'edge-signal-comparison.md');
+  assert.equal(clickedAfterAppend, true);
+  assert.equal(blob.type, 'text/markdown;charset=utf-8');
+  const report = await blob.text();
+  assert.match(report, /Baseline: Synthetic sample\n- Candidate: Synthetic sample/);
+  assert.match(report, /p95 latency/);
+  assert.doesNotMatch(report, /synthetic-test\.csv|bad,header/);
+
+  click('clear');
+  assert.equal(get('download').disabled, true);
+  assert.equal(get('comparison-rows').children.length, 0);
+});
