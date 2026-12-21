@@ -43,3 +43,40 @@ export function compareSessions(baseline, candidate) {
     return [key,{ before: before[key], after: after[key], delta, direction: Math.sign(delta) }];
   }));
 }
+
+export function comparisonRows(baseline, candidate) {
+  const result = compareSessions(baseline, candidate);
+  if (!result) return [];
+  return [
+    ['count','Detections','',1,0],
+    ['confidence','Mean confidence','%',100,1],
+    ['p50','p50 latency',' ms',1,1],
+    ['p95','p95 latency',' ms',1,1],
+  ].map(([key,title,unit,factor,precision]) => {
+    const {before,after,delta} = result[key];
+    const change = Number((delta*factor).toFixed(precision));
+    return [title,(before*factor).toFixed(precision)+unit,(after*factor).toFixed(precision)+unit,
+      (change>0?'+':'')+change.toFixed(precision)+(key==='confidence'?' pp':unit)];
+  });
+}
+
+export function comparisonMarkdown(baseline, candidate) {
+  const rows = comparisonRows(baseline?.events ?? [], candidate?.events ?? []);
+  if (!rows.length) return null;
+  const source = session => session.kind === 'synthetic' ? 'Synthetic sample' : session.kind === 'imported' ? 'Imported CSV' : 'Unspecified data source';
+  return [
+    '# Edge Signal Lab: session comparison',
+    '',
+    '- Baseline: '+source(baseline),
+    '- Candidate: '+source(candidate),
+    ...(baseline.kind !== candidate.kind ? ['- Mixed sources: changes are descriptive only.'] : []),
+    '',
+    '| Metric | Baseline | Candidate | Change |',
+    '| --- | ---: | ---: | ---: |',
+    ...rows.map(row => '| '+row.join(' | ')+' |'),
+    '',
+    'Change is candidate minus baseline. Confidence deltas are in percentage points (pp).',
+    'Confidence is a model score, not a measure of accuracy. Synthetic data are not hardware benchmarks.',
+    ''
+  ].join('\n');
+}

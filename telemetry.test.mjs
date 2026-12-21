@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {HEADER,parseCSV,summarize,sample,candidateSample,compareSessions} from './telemetry.mjs';
+import {HEADER,parseCSV,summarize,sample,candidateSample,compareSessions,comparisonMarkdown} from './telemetry.mjs';
 test('parse valid CSV including BOM and CRLF',()=> {
   assert.deepEqual(parseCSV('\uFEFF'+HEADER+'\r\n0,start,0.91,14.2'),[{elapsed:0,keyword:'start',confidence:.91,latency:14.2}]);
 });
@@ -28,4 +28,17 @@ test('compares candidate minus baseline and distinguishes metric direction',()=>
 test('returns no comparison when either side is empty',()=>{
   assert.equal(compareSessions([],sample),null);
   assert.equal(compareSessions(sample,[]),null);
+});
+test('exports deterministic aggregate-only Markdown with source warnings',()=>{
+  const baseline={kind:'synthetic',source:'secret baseline.csv',events:parseCSV(HEADER+'\n0,hiddenkeyword,0.5,50')};
+  const candidate={kind:'imported',source:'personal data.csv',events:parseCSV(HEADER+'\n74123,privatekeyword,0.75,10')};
+  const output=comparisonMarkdown(baseline,candidate);
+  assert.equal(output,comparisonMarkdown(baseline,candidate));
+  assert.match(output,/Baseline: Synthetic sample\n- Candidate: Imported CSV\n- Mixed sources:/);
+  assert.match(output,/\| Mean confidence \| 50.0% \| 75.0% \| \+25.0 pp \|/);
+  assert.match(output,/\| p95 latency \| 50.0 ms \| 10.0 ms \| -40.0 ms \|/);
+  assert.match(output,/not a measure of accuracy/);
+  assert.doesNotMatch(output,/\.csv|hiddenkeyword|privatekeyword|74123/);
+  assert.equal(comparisonMarkdown(null,candidate),null);
+  assert.equal(comparisonMarkdown(baseline,{kind:'imported',events:[]}),null);
 });

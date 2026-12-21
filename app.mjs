@@ -1,4 +1,4 @@
-import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, compareSessions } from './telemetry.mjs?v=session-compare-1';
+import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, comparisonRows, comparisonMarkdown } from './telemetry.mjs?v=markdown-export-1';
 const get = id => document.getElementById(id);
 let timer;
 let current = null;
@@ -25,7 +25,8 @@ function render(events) {
   }));
 }
 function renderComparison() {
-  const result = compareSessions(baseline?.events ?? [], current?.events ?? []);
+  const result = comparisonRows(baseline?.events ?? [], current?.events ?? []);
+  get('download').disabled = !result.length;
   const status = get('comparison-status');
   const description = baseline ? 'Baseline: ' + baseline.source + '.' : 'No baseline saved.';
   const candidate = current ? ' Candidate: ' + current.source + '.' : ' No completed candidate.';
@@ -33,20 +34,10 @@ function renderComparison() {
   status.textContent = description + candidate + note;
   const rows = get('comparison-rows');
   rows.replaceChildren();
-  if (!result) return;
-  for (const [key, title, unit, factor, precision] of [
-    ['count','Detections','',1,0],
-    ['confidence','Mean confidence','%',100,1],
-    ['p50','p50 latency',' ms',1,1],
-    ['p95','p95 latency',' ms',1,1],
-  ]) {
-    const {before,after,delta}=result[key];
-    const change = Number((delta*factor).toFixed(precision));
+  for (const [title,...values] of result) {
     const row = document.createElement('tr');
     const heading = textNode('th',title); heading.scope='row';
-    row.append(heading,...[(before*factor).toFixed(precision)+unit,(after*factor).toFixed(precision)+unit,
-      (change>0?'+':'')+change.toFixed(precision)+(key==='confidence'?' pp':unit)
-    ].map(v=>textNode('td',v)));
+    row.append(heading,...values.map(value => textNode('td',value)));
     rows.append(row);
   }
 }
@@ -55,6 +46,20 @@ function setCurrent(events, source, kind) {
   get('pin').disabled = false;
   render(events); renderComparison();
 }
+get('download').addEventListener('click', () => {
+  const report = comparisonMarkdown(baseline, current);
+  if (!report) return;
+  const url = URL.createObjectURL(new Blob([report],{type:'text/markdown;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'edge-signal-comparison.md';
+  document.body.append(link);
+  try { link.click(); }
+  finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+});
 get('pin').addEventListener('click', () => {
   if (!current) return;
   baseline = current;

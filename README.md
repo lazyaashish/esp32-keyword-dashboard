@@ -26,3 +26,8 @@ The latest completed run appears as the candidate. The baseline lives in this
 tab only. Changes are candidate minus baseline, using milliseconds for latency
 and percentage points for confidence. For a meaningful comparison, capture the
 same workload under the same conditions; demo changes are not benchmarks.
+
+Once both runs are present, choose **Download Markdown summary** to save
+`edge-signal-comparison.md` locally. It contains aggregate metrics and generic
+source labels only: no imported filenames, keywords, timestamps, or raw rows.
+The download is generated in the browser; nothing is uploaded.
