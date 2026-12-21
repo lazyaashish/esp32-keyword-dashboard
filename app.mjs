@@ -1,9 +1,10 @@
-import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, comparisonRows, comparisonMarkdown } from './telemetry.mjs?v=markdown-export-1';
+import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, comparisonRows, comparisonMarkdown, parseLatencyTarget, latencyTargetStatus } from './telemetry.mjs?v=latency-target-1';
 const get = id => document.getElementById(id);
 let timer;
 let current = null;
 let baseline = null;
 let generation = 0;
+let target = null;
 const textNode = (tag, text) => Object.assign(document.createElement(tag), {textContent:text});
 function render(events) {
   const m = summarize(events);
@@ -24,7 +25,19 @@ function render(events) {
     return row;
   }));
 }
+function renderTarget() {
+  get('latency-target-status').textContent = Number.isNaN(target)
+    ? 'Enter a target from 0.1 to 60,000 ms, with at most one decimal place.'
+    : target === null
+      ? 'No p95 target set.'
+      : latencyTargetStatus(current?.events ?? [],target) + ' (' + target + ' ms).';
+}
+get('latency-target').addEventListener('input', event => {
+  target = event.target.validity?.badInput ? NaN : parseLatencyTarget(event.target.value);
+  renderTarget();
+});
 function renderComparison() {
+  renderTarget();
   const result = comparisonRows(baseline?.events ?? [], current?.events ?? []);
   get('download').disabled = !result.length;
   const status = get('comparison-status');
@@ -47,7 +60,7 @@ function setCurrent(events, source, kind) {
   render(events); renderComparison();
 }
 get('download').addEventListener('click', () => {
-  const report = comparisonMarkdown(baseline, current);
+  const report = comparisonMarkdown(baseline, current, target);
   if (!report) return;
   const url = URL.createObjectURL(new Blob([report],{type:'text/markdown;charset=utf-8'}));
   const link = document.createElement('a');

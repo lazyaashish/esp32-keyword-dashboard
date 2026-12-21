@@ -31,3 +31,10 @@ Once both runs are present, choose **Download Markdown summary** to save
 `edge-signal-comparison.md` locally. It contains aggregate metrics and generic
 source labels only: no imported filenames, keywords, timestamps, or raw rows.
 The download is generated in the browser; nothing is uploaded.
+
+Set an optional **p95 latency target** (0.1 to 60,000 ms, at most one decimal
+place) to check the current completed run and include baseline and candidate
+target status in the Markdown summary. The exact p95 value is used for the
+check, including equality. Invalid or blank inputs are omitted from the
+report, and the target is not saved across reloads. This is a user-defined
+latency comparison, not an accuracy measure or a hardware benchmark.

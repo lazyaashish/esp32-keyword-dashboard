@@ -60,9 +60,13 @@ export function comparisonRows(baseline, candidate) {
   });
 }
 
-export function comparisonMarkdown(baseline, candidate) {
+export function comparisonMarkdown(baseline, candidate, target = null) {
   const rows = comparisonRows(baseline?.events ?? [], candidate?.events ?? []);
   if (!rows.length) return null;
+  if (target !== null && parseLatencyTarget(String(target)) !== target) target = null;
+  if (target !== null) {
+    rows.push(['p95 vs target ('+target+' ms)',latencyTargetStatus(baseline.events,target),latencyTargetStatus(candidate.events,target),'n/a']);
+  }
   const source = session => session.kind === 'synthetic' ? 'Synthetic sample' : session.kind === 'imported' ? 'Imported CSV' : 'Unspecified data source';
   return [
     '# Edge Signal Lab: session comparison',
@@ -79,4 +83,19 @@ export function comparisonMarkdown(baseline, candidate) {
     'Confidence is a model score, not a measure of accuracy. Synthetic data are not hardware benchmarks.',
     ''
   ].join('\n');
+}
+
+// Deliberately accept 0.1 ms precision only, matching the latency display.
+export function parseLatencyTarget(input) {
+  const text = input.trim();
+  if (!text) return null;
+  if (!/^\d{1,5}(\.\d)?$/.test(text)) return NaN;
+  const ms = Number(text);
+  return ms >= 0.1 && ms <= 60000 ? ms : NaN;
+}
+
+export function latencyTargetStatus(events, target) {
+  const summary = summarize(events);
+  if (!summary) return 'No completed run';
+  return summary.p95 <= target ? 'Within target' : 'Over target';
 }

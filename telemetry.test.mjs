@@ -42,3 +42,18 @@ test('exports deterministic aggregate-only Markdown with source warnings',()=>{
   assert.equal(comparisonMarkdown(null,candidate),null);
   assert.equal(comparisonMarkdown(baseline,{kind:'imported',events:[]}),null);
 });
+
+test('validates an optional target and compares exact p95 inclusively',async()=>{
+  const {parseLatencyTarget,latencyTargetStatus}=await import('./telemetry.mjs');
+  assert.equal(parseLatencyTarget(''),null);
+  for (const value of ['-1','0','60000.1','1e2','2.01','Infinity'])
+    assert.ok(Number.isNaN(parseLatencyTarget(value)));
+  assert.equal(parseLatencyTarget('0.1'),0.1);
+  assert.equal(parseLatencyTarget('60000'),60000);
+  const events=parseCSV(HEADER+'\n0,sample,0.95,12.3');
+  assert.equal(latencyTargetStatus(events,12.3),'Within target');
+  assert.equal(latencyTargetStatus(events,12.2),'Over target');
+  assert.equal(latencyTargetStatus([],12.3),'No completed run');
+  assert.match(comparisonMarkdown({kind:'synthetic',events},{kind:'synthetic',events},12.3),/p95 vs target \(12.3 ms\).*Within target.*Within target/);
+  assert.doesNotMatch(comparisonMarkdown({kind:'synthetic',events},{kind:'synthetic',events},NaN),/p95 vs target/);
+});

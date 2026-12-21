@@ -62,6 +62,20 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
   assert.match(report, /p95 latency/);
   assert.doesNotMatch(report, /synthetic-test\.csv|bad,header/);
 
+  const setTarget = value => get('latency-target').handlers.input({target:{value}});
+  assert.equal(get('latency-target-status').textContent, 'No p95 target set.');
+  setTarget('0.1');
+  assert.match(get('latency-target-status').textContent, /Over target/);
+  click('download');
+  assert.match(await blob.text(), /0.1 ms.*Over target.*Over target/);
+  setTarget('60000');
+  assert.match(get('latency-target-status').textContent, /Within target/);
+  setTarget('60000.1');
+  assert.match(get('latency-target-status').textContent, /Enter a target/);
+  click('download');
+  assert.doesNotMatch(await blob.text(), /p95 vs target/);
+  setTarget('');
+  assert.equal(get('latency-target-status').textContent, 'No p95 target set.');
   click('clear');
   assert.equal(get('download').disabled, true);
   assert.equal(get('comparison-rows').children.length, 0);
