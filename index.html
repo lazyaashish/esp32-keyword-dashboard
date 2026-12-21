@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Edge Signal Lab | Keyword Telemetry</title><link rel="stylesheet" href="style.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Edge Signal Lab | Keyword Telemetry</title><link rel="stylesheet" href="style.css?v=session-compare-1"></head>
 <body><main><header><p class="tag">EDGE SIGNAL LAB / 01</p><h1>Keyword telemetry</h1><p>Inspect confidence and inference latency from keyword detections. Only event metadata is used; the dashboard never records or uploads audio.</p></header>
 <section aria-labelledby="controls"><h2 id="controls">Data source</h2><div class="buttons"><button id="sample">Load synthetic sample</button><button id="replay">Replay sample</button></div><label for="file">Import telemetry CSV (up to 1 MB)</label><input id="file" type="file" accept=".csv,text/csv"><p id="status" role="status"></p></section>
 <section aria-labelledby="summary"><h2 id="summary">Run summary</h2><dl id="metrics"></dl><p class="hint">p95 is the 95th percentile. Confidence is the model score, not measured accuracy.</p></section>
@@ -10,4 +10,4 @@
 <div tabindex="0" class="table" role="region" aria-label="Scrollable session comparison"><table><thead><tr><th scope="col">Metric</th><th scope="col">Baseline</th><th scope="col">Candidate</th><th scope="col">Change</th></tr></thead><tbody id="comparison-rows"></tbody></table></div>
 <p class="hint">Compare like-for-like captures. A higher confidence score does not demonstrate better detection accuracy.</p></section>
 <section aria-labelledby="events"><h2 id="events">Recent detections</h2><div tabindex="0" class="table" role="region" aria-label="Scrollable recent detections"><table><thead><tr><th scope="col">Elapsed</th><th scope="col">Keyword</th><th scope="col">Confidence</th><th scope="col">Latency</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-<footer>Assistant-built companion demo inspired by a team ESP32 keyword-spotting project. Synthetic results are not hardware benchmarks.</footer></main><script type="module" src="app.mjs"></script></body></html>
+<footer>Assistant-built companion demo inspired by a team ESP32 keyword-spotting project. Synthetic results are not hardware benchmarks.</footer></main><script type="module" src="app.mjs?v=session-compare-1"></script></body></html>

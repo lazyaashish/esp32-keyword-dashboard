@@ -1,4 +1,4 @@
-import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, compareSessions } from './telemetry.mjs';
+import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, compareSessions } from './telemetry.mjs?v=session-compare-1';
 const get = id => document.getElementById(id);
 let timer;
 let current = null;
