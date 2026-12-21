@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
-import {HEADER, comparisonMarkdown, parseCSV} from './telemetry.mjs';
+import {HEADER, sample, candidateSample, comparisonMarkdown, parseCSV} from './telemetry.mjs';
 
 test('CLI emits the shared aggregate report and distinguishes exit conditions', t => {
   const dir = mkdtempSync(join(tmpdir(),'edge-signal-test-'));
@@ -40,4 +40,34 @@ test('CLI emits the shared aggregate report and distinguishes exit conditions', 
   assert.equal(invalidCsv.stdout,'');
   assert.match(invalidCsv.stderr,/Candidate input/);
   assert.doesNotMatch(invalidCsv.stderr,/private-name|private-raw-row/);
+});
+
+test('CLI demo uses browser sample data with synthetic labels and target exit codes', () => {
+  const cli = fileURLToPath(new URL('./compare.mjs',import.meta.url));
+  const run = (...args) => spawnSync(process.execPath,[cli,'--demo',...args],{encoding:'utf8',timeout:5000});
+  const baseline = {kind:'synthetic',events:sample};
+  const candidate = {kind:'synthetic',events:candidateSample};
+  const demo = run();
+  assert.equal(demo.status,0);
+  assert.equal(demo.stderr,'');
+  assert.equal(demo.stdout,comparisonMarkdown(baseline,candidate));
+  assert.match(demo.stdout,/Baseline: Synthetic sample\n- Candidate: Synthetic sample/);
+  assert.match(demo.stdout,/not hardware benchmarks/);
+  assert.doesNotMatch(demo.stdout,/elapsed_ms|keyword|\.csv/);
+  const pass = run('--target','20');
+  assert.equal(pass.status,0);
+  assert.equal(pass.stderr,'');
+  assert.equal(pass.stdout,comparisonMarkdown(baseline,candidate,20));
+  const fail = run('--target','16');
+  assert.equal(fail.status,1);
+  assert.equal(fail.stderr,'');
+  assert.equal(fail.stdout,comparisonMarkdown(baseline,candidate,16));
+  const invalid = run('--target','invalid');
+  assert.equal(invalid.status,2);
+  assert.equal(invalid.stdout,'');
+  assert.match(invalid.stderr,/Invalid target/);
+  const extra = run('never-read.csv');
+  assert.equal(extra.status,2);
+  assert.equal(extra.stdout,'');
+  assert.doesNotMatch(extra.stderr,/never-read/);
 });

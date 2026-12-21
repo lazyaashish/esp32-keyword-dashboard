@@ -59,3 +59,18 @@ measure or independently verified benchmark.
 | 0 | Report emitted; no target was set or candidate p95 is within target. |
 | 1 | Report emitted; candidate p95 exceeds the target. |
 | 2 | Invalid arguments, target, or input; no report. A generic diagnostic is written to stderr. |
+
+### Try it without CSV files
+
+The built-in demo uses exactly the synthetic baseline and candidate from
+**Load synthetic comparison** in the browser. Both runs are labeled synthetic.
+From the project directory:
+
+```sh
+node compare.mjs --demo
+node compare.mjs --demo --target 20  # exit 0: candidate within target
+node compare.mjs --demo --target 16  # exit 1: candidate over target
+```
+
+Both target commands still print an aggregate Markdown report. No input files
+are needed or read in demo mode; synthetic latency is not a hardware benchmark.

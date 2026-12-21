@@ -1,8 +1,8 @@
 import {constants} from 'node:fs';
 import {open} from 'node:fs/promises';
-import {MAX_BYTES, comparisonMarkdown, latencyTargetStatus, parseCSV, parseLatencyTarget} from './telemetry.mjs';
+import {sample, candidateSample, MAX_BYTES, comparisonMarkdown, latencyTargetStatus, parseCSV, parseLatencyTarget} from './telemetry.mjs';
 
-const help = 'Usage: node compare.mjs [--target <ms>] BASELINE.csv CANDIDATE.csv';
+const help = 'Usage: node compare.mjs [--target <ms>] BASELINE.csv CANDIDATE.csv\n       node compare.mjs --demo [--target <ms>]';
 async function readSession(path) {
   const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
@@ -22,11 +22,17 @@ async function readSession(path) {
   }
 }
 
+function emit(baseline, candidate, target) {
+  process.stdout.write(comparisonMarkdown(baseline, candidate, target));
+  return target !== null && latencyTargetStatus(candidate.events,target) === 'Over target' ? 1 : 0;
+}
 async function run(args) {
   if (args.length === 1 && args[0] === '--help') {
     console.log(help);
     return 0;
   }
+  const demo = args[0] === '--demo';
+  if (demo) args = args.slice(1);
   let target = null;
   if (args[0] === '--target') {
     target = parseLatencyTarget(args[1] ?? '');
@@ -35,6 +41,13 @@ async function run(args) {
       return 2;
     }
     args = args.slice(2);
+  }
+  if (demo) {
+    if (args.length !== 0) {
+      console.error(help);
+      return 2;
+    }
+    return emit({kind:'synthetic',events:sample},{kind:'synthetic',events:candidateSample},target);
   }
   if (args[0] === '--') args = args.slice(1);
   if (args.length !== 2) {
@@ -51,7 +64,6 @@ async function run(args) {
       return 2;
     }
   }
-  process.stdout.write(comparisonMarkdown(sessions[0], sessions[1], target));
-  return target !== null && latencyTargetStatus(sessions[1].events,target) === 'Over target' ? 1 : 0;
+  return emit(sessions[0], sessions[1], target);
 }
 process.exitCode = await run(process.argv.slice(2));
