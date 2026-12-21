@@ -27,3 +27,19 @@ export const sample = parseCSV(HEADER + '\n' + Array.from({length:36}, (_,i) => 
   i*450, ['start','stop','left','right','idle'][i%5],
   ((72 + i*17%28)/100).toFixed(2), (13 + i*23%88/10).toFixed(1)
 ].join(',')).join('\n'));
+
+export const candidateSample = sample.map((event, i) => ({
+  ...event,
+  confidence: Math.max(0, Math.min(1, event.confidence + (i % 5 === 0 ? -.02 : .01))),
+  latency: Math.round(event.latency * 8) / 10,
+}));
+
+export function compareSessions(baseline, candidate) {
+  const before = summarize(baseline);
+  const after = summarize(candidate);
+  if (!before || !after) return null;
+  return Object.fromEntries(Object.keys(before).map(key => {
+    const delta = after[key] - before[key];
+    return [key,{ before: before[key], after: after[key], delta, direction: Math.sign(delta) }];
+  }));
+}

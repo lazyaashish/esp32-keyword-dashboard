@@ -17,3 +17,12 @@ elapsed_ms,keyword,confidence,latency_ms
 0,start,0.91,14.2
 450,stop,0.88,19.3
 ```
+
+## Compare runs
+
+Choose **Load synthetic comparison** for a deterministic example, or import a
+baseline CSV, select **Save current as baseline**, and import the candidate CSV.
+The latest completed run appears as the candidate. The baseline lives in this
+tab only. Changes are candidate minus baseline, using milliseconds for latency
+and percentage points for confidence. For a meaningful comparison, capture the
+same workload under the same conditions; demo changes are not benchmarks.

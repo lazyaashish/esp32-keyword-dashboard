@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {HEADER,parseCSV,summarize,sample} from './telemetry.mjs';
+import {HEADER,parseCSV,summarize,sample,candidateSample,compareSessions} from './telemetry.mjs';
 test('parse valid CSV including BOM and CRLF',()=> {
   assert.deepEqual(parseCSV('\uFEFF'+HEADER+'\r\n0,start,0.91,14.2'),[{elapsed:0,keyword:'start',confidence:.91,latency:14.2}]);
 });
@@ -14,4 +14,18 @@ test('percentiles and mean use all data',()=> {
   assert.deepEqual(m,{count:2,confidence:0.7,p50:10,p95:50});
   assert.equal(summarize([]),null);
   assert.equal(summarize(sample).count,36);
+});
+test('compares candidate minus baseline and distinguishes metric direction',()=> {
+  const baseline=parseCSV(HEADER+'\n0,go,0.5,50');
+  const candidate=parseCSV(HEADER+'\n0,go,0.75,10');
+  const c=compareSessions(baseline,candidate);
+  assert.deepEqual(c.count,{before:1,after:1,delta:0,direction:0});
+  assert.deepEqual(c.confidence,{before:0.5,after:0.75,delta:0.25,direction:1});
+  for (const key of ['p50','p95'])
+    assert.deepEqual(c[key],{before:50,after:10,delta:-40,direction:-1});
+  assert.equal(compareSessions(sample,candidateSample).p95.direction,-1);
+});
+test('returns no comparison when either side is empty',()=>{
+  assert.equal(compareSessions([],sample),null);
+  assert.equal(compareSessions(sample,[]),null);
 });

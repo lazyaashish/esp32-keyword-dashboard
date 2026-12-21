@@ -3,5 +3,11 @@
 <body><main><header><p class="tag">EDGE SIGNAL LAB / 01</p><h1>Keyword telemetry</h1><p>Inspect confidence and inference latency from keyword detections. Only event metadata is used; the dashboard never records or uploads audio.</p></header>
 <section aria-labelledby="controls"><h2 id="controls">Data source</h2><div class="buttons"><button id="sample">Load synthetic sample</button><button id="replay">Replay sample</button></div><label for="file">Import telemetry CSV (up to 1 MB)</label><input id="file" type="file" accept=".csv,text/csv"><p id="status" role="status"></p></section>
 <section aria-labelledby="summary"><h2 id="summary">Run summary</h2><dl id="metrics"></dl><p class="hint">p95 is the 95th percentile. Confidence is the model score, not measured accuracy.</p></section>
+<section aria-labelledby="comparison"><h2 id="comparison">Compare sessions</h2>
+<p>Save the current run as a baseline, then import a candidate CSV. Positive deltas mean the candidate value is higher.</p>
+<div class="buttons"><button id="pin">Save current as baseline</button><button id="example">Load synthetic comparison</button><button id="clear">Clear baseline</button></div>
+<p id="comparison-status" role="status"></p>
+<div tabindex="0" class="table" role="region" aria-label="Scrollable session comparison"><table><thead><tr><th scope="col">Metric</th><th scope="col">Baseline</th><th scope="col">Candidate</th><th scope="col">Change</th></tr></thead><tbody id="comparison-rows"></tbody></table></div>
+<p class="hint">Compare like-for-like captures. A higher confidence score does not demonstrate better detection accuracy.</p></section>
 <section aria-labelledby="events"><h2 id="events">Recent detections</h2><div tabindex="0" class="table" role="region" aria-label="Scrollable recent detections"><table><thead><tr><th scope="col">Elapsed</th><th scope="col">Keyword</th><th scope="col">Confidence</th><th scope="col">Latency</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <footer>Assistant-built companion demo inspired by a team ESP32 keyword-spotting project. Synthetic results are not hardware benchmarks.</footer></main><script type="module" src="app.mjs"></script></body></html>
