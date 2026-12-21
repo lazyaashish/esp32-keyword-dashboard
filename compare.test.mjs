@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {test} from 'node:test';
+import {HEADER, comparisonMarkdown, parseCSV} from './telemetry.mjs';
+
+test('CLI emits the shared aggregate report and distinguishes exit conditions', t => {
+  const dir = mkdtempSync(join(tmpdir(),'edge-signal-test-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const baseline = join(dir,'baseline-private-name.csv');
+  const candidate = join(dir,'candidate-private-name.csv');
+  const baseCsv = HEADER+'\n0,syntheticbase,0.75,12.5';
+  const newCsv = HEADER+'\n55555,syntheticcandidate,0.9,12.5';
+  writeFileSync(baseline,baseCsv);
+  writeFileSync(candidate,newCsv);
+  const cli = fileURLToPath(new URL('./compare.mjs',import.meta.url));
+  const run = (...args) => spawnSync(process.execPath,[cli,...args,baseline,candidate],{encoding:'utf8',timeout:5000});
+  const report = run();
+  assert.equal(report.status,0);
+  assert.equal(report.stderr,'');
+  assert.equal(report.stdout,comparisonMarkdown(...[baseCsv,newCsv].map(text=>({kind:'imported',events:parseCSV(text)}))));
+  assert.match(report.stdout,/p95 latency.*0.0 ms/);
+  assert.doesNotMatch(report.stdout,/private-name|syntheticcandidate|55555/);
+  assert.equal(run('--target','12.5').status,0);
+  const fail = run('--target','12.4');
+  assert.equal(fail.status,1);
+  assert.equal(fail.stderr,'');
+  assert.match(fail.stdout,/p95 vs target.*Over target/);
+
+  const invalidThreshold = run('--target','0.001');
+  assert.equal(invalidThreshold.status,2);
+  assert.equal(invalidThreshold.stdout,'');
+  assert.match(invalidThreshold.stderr,/Invalid target/);
+  writeFileSync(candidate,'header\nprivate-raw-row');
+  const invalidCsv = run();
+  assert.equal(invalidCsv.status,2);
+  assert.equal(invalidCsv.stdout,'');
+  assert.match(invalidCsv.stderr,/Candidate input/);
+  assert.doesNotMatch(invalidCsv.stderr,/private-name|private-raw-row/);
+});

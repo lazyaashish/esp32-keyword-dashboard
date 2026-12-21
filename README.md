@@ -38,3 +38,24 @@ target status in the Markdown summary. The exact p95 value is used for the
 check, including equality. Invalid or blank inputs are omitted from the
 report, and the target is not saved across reloads. This is a user-defined
 latency comparison, not an accuracy measure or a hardware benchmark.
+
+## Reproduce a comparison from the command line
+
+With Node.js 20 or newer, no installation is needed:
+
+```sh
+node compare.mjs baseline.csv candidate.csv > comparison.md
+node compare.mjs --target 20.0 baseline.csv candidate.csv > comparison.md
+```
+
+The CLI uses the same CSV limits and aggregate-only Markdown formatter as the
+browser. It labels both inputs as imported CSVs and never includes filenames,
+raw rows, or timestamps. The optional target uses the same range and precision
+as the browser. An exact match is within target. The target is not an accuracy
+measure or independently verified benchmark.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Report emitted; no target was set or candidate p95 is within target. |
+| 1 | Report emitted; candidate p95 exceeds the target. |
+| 2 | Invalid arguments, target, or input; no report. A generic diagnostic is written to stderr. |
