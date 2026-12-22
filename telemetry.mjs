@@ -99,3 +99,24 @@ export function latencyTargetStatus(events, target) {
   if (!summary) return 'No completed run';
   return summary.p95 <= target ? 'Within target' : 'Over target';
 }
+
+export const KEYWORD_MIN_EVENTS = 5;
+export const KEYWORD_DISPLAY_LIMIT = 25;
+
+export function compareKeywords(baseline, candidate) {
+  const byLabel = new Map();
+  for (const [side, events] of [baseline,candidate].entries()) {
+    for (const event of events) {
+      if (!byLabel.has(event.keyword)) byLabel.set(event.keyword,[[],[]]);
+      byLabel.get(event.keyword)[side].push(event);
+    }
+  }
+  return [...byLabel].map(([keyword,[before,after]]) => {
+    const comparable = Math.min(before.length,after.length) >= KEYWORD_MIN_EVENTS;
+    const baselineP95 = comparable ? summarize(before).p95 : null;
+    const candidateP95 = comparable ? summarize(after).p95 : null;
+    return {keyword, baselineCount:before.length, candidateCount:after.length,
+      baselineP95, candidateP95, delta:comparable ? candidateP95-baselineP95 : null};
+  }).sort((a,b) => (b.delta ?? -Infinity) - (a.delta ?? -Infinity) ||
+    (a.keyword < b.keyword ? -1 : a.keyword > b.keyword ? 1 : 0));
+}

@@ -57,3 +57,19 @@ test('validates an optional target and compares exact p95 inclusively',async()=>
   assert.match(comparisonMarkdown({kind:'synthetic',events},{kind:'synthetic',events},12.3),/p95 vs target \(12.3 ms\).*Within target.*Within target/);
   assert.doesNotMatch(comparisonMarkdown({kind:'synthetic',events},{kind:'synthetic',events},NaN),/p95 vs target/);
 });
+
+test('keyword comparison sorts latency regressions and guards small or one-sided samples', async () => {
+  const {compareKeywords}=await import('./telemetry.mjs');
+  const rows = (keyword,count,latency) => Array.from({length:count},()=>({keyword,latency,confidence:0.75}));
+  const baseline=[...rows('improved',5,9),...rows('regressed',5,10),
+    ...rows('insufficient',4,10),...rows('baselineonly',5,5)];
+  const candidate=[...rows('improved',5,8),...rows('regressed',5,20),
+    ...rows('insufficient',5,11),...rows('candidateonly',5,5)];
+  const result=compareKeywords(baseline,candidate);
+  assert.deepEqual(result.map(r=>r.keyword),['regressed','improved','baselineonly','candidateonly','insufficient']);
+  assert.deepEqual(result[0],{keyword:'regressed',baselineCount:5,candidateCount:5,baselineP95:10,candidateP95:20,delta:10});
+  assert.deepEqual(result.slice(2).map(r=>[r.baselineCount,r.candidateCount,r.baselineP95,r.candidateP95,r.delta]),
+    [[5,0,null,null,null],[0,5,null,null,null],[4,5,null,null,null]]);
+  const report=comparisonMarkdown({kind:'imported',events:baseline},{kind:'imported',events:candidate});
+  assert.doesNotMatch(report,/regressed|improved|baselineonly|candidateonly|insufficient/);
+});

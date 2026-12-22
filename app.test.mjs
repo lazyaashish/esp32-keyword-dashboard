@@ -36,7 +36,10 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
   assert.equal(get('download').disabled, true);
   click('download');
   assert.equal(download, undefined);
+  assert.equal(get('keyword-rows').children.length, 0);
   click('example');
+  assert.equal(get('keyword-rows').children.length, 5);
+  assert.match(get('keyword-status').textContent, /fewer than 5 detections/);
   assert.equal(get('download').disabled, false);
   assert.equal(get('comparison-rows').children.length, 4);
   const comparisonStatus = get('comparison-status').textContent;
@@ -76,7 +79,14 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
   assert.doesNotMatch(await blob.text(), /p95 vs target/);
   setTarget('');
   assert.equal(get('latency-target-status').textContent, 'No p95 target set.');
+  const manyCsv = 'elapsed_ms,keyword,confidence,latency_ms\n' + Array.from({length:30},(_,i)=>i+',extra'+i+',0.5,12').join('\n');
+  await get('file').handlers.change({target:{value:'sample.csv',files:[{size:manyCsv.length,text:async()=>manyCsv}]}});
+  assert.equal(get('keyword-rows').children.length, 25);
+  assert.match(get('keyword-status').textContent,/25 of 35 keywords/);
+  click('download');
+  assert.doesNotMatch(await blob.text(), /extra[0-9]/);
   click('clear');
+  assert.equal(get('keyword-rows').children.length,0);
   assert.equal(get('download').disabled, true);
   assert.equal(get('comparison-rows').children.length, 0);
 });

@@ -74,3 +74,12 @@ node compare.mjs --demo --target 16  # exit 1: candidate over target
 
 Both target commands still print an aggregate Markdown report. No input files
 are needed or read in demo mode; synthetic latency is not a hardware benchmark.
+
+The browser's **Latency by keyword** view compares the union of labels and
+shows event counts for both runs. A label needs at least five detections in
+each run before p95 and its change appear. This floor reduces comparisons of
+very sparse groups. With fewer than 20 detections, nearest-rank p95 is the
+maximum; these comparisons are descriptive, not a reliable tail
+estimate. The view shows up to 25 labels, largest latency increase first, then
+other comparable labels; unpaired or sparse labels follow in label order.
+The view stays local and is not included in Markdown exports or CLI output.

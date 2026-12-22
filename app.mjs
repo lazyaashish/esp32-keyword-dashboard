@@ -1,4 +1,4 @@
-import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, comparisonRows, comparisonMarkdown, parseLatencyTarget, latencyTargetStatus } from './telemetry.mjs?v=latency-target-1';
+import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, comparisonRows, comparisonMarkdown, parseLatencyTarget, latencyTargetStatus, compareKeywords, KEYWORD_MIN_EVENTS, KEYWORD_DISPLAY_LIMIT } from './telemetry.mjs?v=keyword-breakdown-1';
 const get = id => document.getElementById(id);
 let timer;
 let current = null;
@@ -36,7 +36,31 @@ get('latency-target').addEventListener('input', event => {
   target = event.target.validity?.badInput ? NaN : parseLatencyTarget(event.target.value);
   renderTarget();
 });
+function renderKeywords() {
+  const rows = get('keyword-rows');
+  const status = get('keyword-status');
+  rows.replaceChildren();
+  if (!baseline || !current) {
+    status.textContent = 'Pair two completed runs to see the keyword breakdown.';
+    return;
+  }
+  const keywords = compareKeywords(baseline.events,current.events);
+  status.textContent = 'Showing '+Math.min(keywords.length,KEYWORD_DISPLAY_LIMIT)+' of '+keywords.length+
+    ' keywords, largest latency increase first. A dash means fewer than '+KEYWORD_MIN_EVENTS+
+    ' detections in at least one run. With fewer than 20 detections, p95 is the maximum; small samples are descriptive only. Keyword rows are not exported.';
+  const ms = n => n === null ? '—' : n.toFixed(1)+' ms';
+  for (const keyword of keywords.slice(0,KEYWORD_DISPLAY_LIMIT)) {
+    const {baselineCount,candidateCount,baselineP95,candidateP95,delta}=keyword;
+    const change = delta === null ? null : Number(delta.toFixed(1));
+    const row = document.createElement('tr');
+    const heading = textNode('th',keyword.keyword); heading.scope='row';
+    row.append(heading,...[baselineCount,candidateCount,ms(baselineP95),ms(candidateP95),
+      (change>0?'+':'')+ms(change)].map(value => textNode('td',value)));
+    rows.append(row);
+  }
+}
 function renderComparison() {
+  renderKeywords();
   renderTarget();
   const result = comparisonRows(baseline?.events ?? [], current?.events ?? []);
   get('download').disabled = !result.length;
