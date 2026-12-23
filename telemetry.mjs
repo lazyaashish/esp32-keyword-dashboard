@@ -79,6 +79,8 @@ export function comparisonMarkdown(baseline, candidate, target = null) {
     '| --- | ---: | ---: | ---: |',
     ...rows.map(row => '| '+row.join(' | ')+' |'),
     '',
+    workloadMixText(baseline.events, candidate.events),
+    '',
     'Change is candidate minus baseline. Confidence deltas are in percentage points (pp).',
     'Confidence is a model score, not a measure of accuracy. Synthetic data are not hardware benchmarks.',
     ''
@@ -119,4 +121,41 @@ export function compareKeywords(baseline, candidate) {
       baselineP95, candidateP95, delta:comparable ? candidateP95-baselineP95 : null};
   }).sort((a,b) => (b.delta ?? -Infinity) - (a.delta ?? -Infinity) ||
     (a.keyword < b.keyword ? -1 : a.keyword > b.keyword ? 1 : 0));
+}
+
+// Empirical label distribution distance, expressed as total variation.
+// Use integer counts (bounded by the CSV contract) to preserve exact zero.
+export function compareWorkloadMix(baseline, candidate) {
+  if (!baseline.length || !candidate.length) return null;
+  const counts = new Map();
+  for (const [side, events] of [baseline,candidate].entries()) {
+    for (const {keyword} of events) {
+      if (!counts.has(keyword)) counts.set(keyword,[0,0]);
+      counts.get(keyword)[side]++;
+    }
+  }
+  let shared = 0, baselineOnly = 0, candidateOnly = 0, numerator = 0;
+  for (const [before,after] of counts.values()) {
+    if (before && after) shared++;
+    else if (before) baselineOnly++;
+    else candidateOnly++;
+    numerator += Math.abs(before*candidate.length - after*baseline.length);
+  }
+  const distance = numerator/(2*baseline.length*candidate.length);
+  return {shared,baselineOnly,candidateOnly,distance,
+    sameCount:baseline.length===candidate.length};
+}
+
+export function workloadMixText(baseline, candidate) {
+  const mix = compareWorkloadMix(baseline,candidate);
+  if (!mix) return 'Pair two completed runs to compare their label mix.';
+  const percent = mix.distance*100;
+  const display = percent > 0 && percent.toFixed(2)==='0.00' ? '<0.01%'
+    : percent < 100 && percent.toFixed(2)==='100.00' ? '>99.99%'
+      : percent.toFixed(2)+'%';
+  const note = mix.distance!==0 || !mix.sameCount
+    ? ' Runs differ in label mix or count; aggregate latency changes may reflect workload differences.'
+    : ' Equal observed counts and mix do not establish equivalent capture conditions.';
+  return 'Label mix distance: '+display+' (0% = identical observed proportions; 100% = no shared labels). '+
+    mix.shared+' shared, '+mix.baselineOnly+' baseline-only, '+mix.candidateOnly+' candidate-only distinct labels.'+note;
 }

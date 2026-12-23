@@ -1,4 +1,4 @@
-import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, comparisonRows, comparisonMarkdown, parseLatencyTarget, latencyTargetStatus, compareKeywords, KEYWORD_MIN_EVENTS, KEYWORD_DISPLAY_LIMIT } from './telemetry.mjs?v=keyword-breakdown-1';
+import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, comparisonRows, comparisonMarkdown, parseLatencyTarget, latencyTargetStatus, compareKeywords, workloadMixText, KEYWORD_MIN_EVENTS, KEYWORD_DISPLAY_LIMIT } from './telemetry.mjs?v=workload-mix-1';
 const get = id => document.getElementById(id);
 let timer;
 let current = null;
@@ -62,6 +62,7 @@ function renderKeywords() {
 function renderComparison() {
   renderKeywords();
   renderTarget();
+  get('workload-status').textContent = workloadMixText(baseline?.events ?? [], current?.events ?? []);
   const result = comparisonRows(baseline?.events ?? [], current?.events ?? []);
   get('download').disabled = !result.length;
   const status = get('comparison-status');

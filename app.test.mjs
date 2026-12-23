@@ -37,8 +37,10 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
   click('download');
   assert.equal(download, undefined);
   assert.equal(get('keyword-rows').children.length, 0);
+  assert.match(get('workload-status').textContent,/Pair two completed runs/);
   click('example');
   assert.equal(get('keyword-rows').children.length, 5);
+  assert.match(get('workload-status').textContent,/distance: 0\.00%.*5 shared/);
   assert.match(get('keyword-status').textContent, /fewer than 5 detections/);
   assert.equal(get('download').disabled, false);
   assert.equal(get('comparison-rows').children.length, 4);
@@ -63,6 +65,7 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
   const report = await blob.text();
   assert.match(report, /Baseline: Synthetic sample\n- Candidate: Synthetic sample/);
   assert.match(report, /p95 latency/);
+  assert.match(report, /Label mix distance: 0\.00%/);
   assert.doesNotMatch(report, /synthetic-test\.csv|bad,header/);
 
   const setTarget = value => get('latency-target').handlers.input({target:{value}});
@@ -83,10 +86,12 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
   await get('file').handlers.change({target:{value:'sample.csv',files:[{size:manyCsv.length,text:async()=>manyCsv}]}});
   assert.equal(get('keyword-rows').children.length, 25);
   assert.match(get('keyword-status').textContent,/25 of 35 keywords/);
+  assert.match(get('workload-status').textContent,/100\.00%.*0 shared, 5 baseline-only, 30 candidate-only/);
   click('download');
   assert.doesNotMatch(await blob.text(), /extra[0-9]/);
   click('clear');
   assert.equal(get('keyword-rows').children.length,0);
+  assert.match(get('workload-status').textContent,/Pair two completed runs/);
   assert.equal(get('download').disabled, true);
   assert.equal(get('comparison-rows').children.length, 0);
 });

@@ -83,3 +83,19 @@ maximum; these comparisons are descriptive, not a reliable tail
 estimate. The view shows up to 25 labels, largest latency increase first, then
 other comparable labels; unpaired or sparse labels follow in label order.
 The view stays local and is not included in Markdown exports or CLI output.
+
+## Check workload composition before interpreting a delta
+
+Both the session comparison and the browser/CLI Markdown report now show
+**label mix distance**: half the sum of absolute differences between the
+observed label proportions in the two completed runs (total variation). Zero
+means identical empirical proportions, not necessarily identical counts; 100%
+means no observed labels in common. The report also exposes only aggregate
+counts of shared and one-sided distinct labels, never label names. Exact zero
+and disjointness are distinguished from rounded nearby values.
+
+A changed label mix or event count is a reason to investigate workload
+composition before attributing latency changes to an optimization. Equal
+counts and mix also do not establish capture comparability, statistical
+significance, accuracy, or hardware performance. No threshold or safety gate
+is inferred; existing optional p95 target behavior is unchanged.

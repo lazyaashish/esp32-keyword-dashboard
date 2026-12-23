@@ -73,3 +73,38 @@ test('keyword comparison sorts latency regressions and guards small or one-sided
   const report=comparisonMarkdown({kind:'imported',events:baseline},{kind:'imported',events:candidate});
   assert.doesNotMatch(report,/regressed|improved|baselineonly|candidateonly|insufficient/);
 });
+
+test('workload mix distinguishes equal proportions, shifts, disjointness and changed count', async () => {
+  const {compareWorkloadMix,workloadMixText}=await import('./telemetry.mjs');
+  const label = (keyword, n) => Array.from({length:n},()=>({keyword,confidence:.8,latency:10}));
+  const before = [...label('private_a',3),...label('private_b',1)];
+  const after = [...label('private_a',2),...label('private_b',2)];
+  assert.deepEqual(compareWorkloadMix(before,after),{shared:2,baselineOnly:0,candidateOnly:0,distance:.25,sameCount:true});
+  assert.equal(compareWorkloadMix(after,before).distance,.25);
+  assert.match(workloadMixText(before,after),/25\.00%.*may reflect workload differences/);
+  const doubled=[...before,...before];
+  assert.equal(compareWorkloadMix(before,doubled).distance,0);
+  assert.match(workloadMixText(before,doubled),/0\.00%.*Runs differ in label mix or count/);
+  assert.match(workloadMixText(before,before),/Equal observed counts and mix do not establish/);
+  const disjoint=label('private_c',3);
+  assert.deepEqual(compareWorkloadMix(before,disjoint),{shared:0,baselineOnly:2,candidateOnly:1,distance:1,sameCount:false});
+  assert.match(workloadMixText(before,disjoint),/100\.00%/);
+  assert.equal(compareWorkloadMix(before,[]),null);
+  assert.match(workloadMixText([],before),/Pair two completed runs/);
+  const output=comparisonMarkdown({kind:'imported',events:before},{kind:'imported',events:after});
+  assert.match(output,/Label mix distance: 25\.00%/);
+  assert.doesNotMatch(output,/private_[abc]/);
+});
+
+test('workload mix does not round distinct distributions to exact equality or disjointness', async () => {
+  const {compareWorkloadMix,workloadMixText}=await import('./telemetry.mjs');
+  const a = {keyword:'a'}, b={keyword:'b'};
+  const before = [...Array(9999).fill(a),b];
+  const after = [...Array(9998).fill(a),b];
+  const result = compareWorkloadMix(before,after);
+  assert.ok(result.distance>0 && result.distance<.0001);
+  assert.match(workloadMixText(before,after),/distance: <0\.01%/);
+  const nearDisjoint=[...Array(9999).fill(b),a];
+  assert.equal(compareWorkloadMix(Array(10000).fill(a), nearDisjoint).distance,.9999);
+  assert.match(workloadMixText(Array(10000).fill(a),nearDisjoint),/99\.99%/);
+});
