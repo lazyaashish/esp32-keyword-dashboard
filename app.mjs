@@ -1,7 +1,8 @@
-import { MAX_BYTES, parseCSV, sample, candidateSample, summarize, comparisonRows, comparisonMarkdown, parseLatencyTarget, latencyTargetStatus, compareKeywords, workloadMixText, KEYWORD_MIN_EVENTS, KEYWORD_DISPLAY_LIMIT } from './telemetry.mjs?v=workload-mix-1';
+import { MAX_BYTES, parseCSVBytes, sample, candidateSample, summarize, comparisonRows, comparisonMarkdown, parseLatencyTarget, latencyTargetStatus, compareKeywords, workloadMixText, KEYWORD_MIN_EVENTS, KEYWORD_DISPLAY_LIMIT } from './telemetry.mjs?v=transactional-import-1';
 const get = id => document.getElementById(id);
 let timer;
 let current = null;
+let lastCompleted = null;
 let baseline = null;
 let generation = 0;
 let target = null;
@@ -80,7 +81,7 @@ function renderComparison() {
   }
 }
 function setCurrent(events, source, kind) {
-  current = {events, source, kind};
+  current = lastCompleted = {events, source, kind};
   get('pin').disabled = false;
   render(events); renderComparison();
 }
@@ -119,9 +120,10 @@ function loadSample() {
 }
 get('sample').addEventListener('click',loadSample);
 get('replay').addEventListener('click',() => {
-  stop(); let i=0; current=null; get('pin').disabled=true; renderComparison();
+  const replayGeneration=stop(); let i=0; current=null; get('pin').disabled=true; renderComparison();
   render([]); status('Replaying synthetic sample, at accelerated speed.');
   timer=setInterval(() => {
+    if (replayGeneration!==generation) return;
     render(sample.slice(0,++i));
     if (i===sample.length) { stop(); setCurrent(sample,'synthetic sample','synthetic'); status('Replay complete · synthetic sample.'); }
   },130);
@@ -130,11 +132,18 @@ get('file').addEventListener('change',async event => {
   const file=event.target.files[0]; event.target.value='';
   if (!file) return;
   const request=stop();
+  // A replay is a partial preview, not a candidate. Restore the previous
+  // completed run when an import interrupts it, before reading any bytes.
+  if (!current && lastCompleted) {
+    const {events, source, kind} = lastCompleted;
+    setCurrent(events,source,kind);
+  }
   status('Reading CSV locally…');
   try {
     if (file.size>MAX_BYTES) throw Error('File is larger than 1 MB.');
-    const rows=parseCSV(await file.text());
+    const bytes=await file.arrayBuffer();
     if (request!==generation) return;
+    const rows=parseCSVBytes(bytes);
     setCurrent(rows,'imported CSV','imported'); status('Imported '+rows.length+' detections. Nothing uploaded.');
   } catch (error) {
     if (request===generation) status('Import failed: '+error.message+' Previous data kept.');

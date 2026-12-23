@@ -5,6 +5,8 @@ import {test} from 'node:test';
 test('HTML entry point keeps comparison and download usable after an invalid import', async t => {
   const html = await readFile(new URL('./index.html', import.meta.url), 'utf8');
   let download;
+  let activeTick;
+  const csvFile = text => ({size:new TextEncoder().encode(text).length,arrayBuffer:async()=>new TextEncoder().encode(text).buffer,text:async()=>text});
   let blob;
   let clickedAfterAppend = false;
   function element() {
@@ -27,6 +29,8 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
   t.mock.method(URL, 'createObjectURL', value => { blob = value; return 'blob:synthetic-test'; });
   t.mock.method(URL, 'revokeObjectURL', () => {});
   t.mock.method(globalThis, 'setTimeout', callback => { callback(); return 0; });
+  t.mock.method(globalThis, 'setInterval', callback => { activeTick = callback; return 1; });
+  t.mock.method(globalThis, 'clearInterval', () => { activeTick = undefined; });
   globalThis.document = {getElementById: get, createElement: element, body: element()};
   t.after(() => { delete globalThis.document; });
   const entry = html.match(/<script type="module" src="([^"]+)"/)?.[1];
@@ -49,7 +53,7 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
 
   const target = {
     value: 'synthetic-test.csv',
-    files: [{size: 15, text: async () => 'bad,header\n1,2'}],
+    files: [csvFile('bad,header\n1,2')],
   };
   await get('file').handlers.change({target});
   assert.equal(target.value, '');
@@ -57,6 +61,36 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
   assert.equal(get('comparison-status').textContent, comparisonStatus);
   assert.equal(get('comparison-rows').children, renderedSummary);
   assert.equal(get('download').disabled, false);
+
+  // Interrupt an in-progress replay with a failed import; never compare partial replay data.
+  click('replay'); activeTick();
+  assert.equal(get('download').disabled,true);
+  assert.equal(get('pin').disabled,true);
+  await get('file').handlers.change({target:{value:'bad.csv',files:[csvFile('bad,header')] }});
+  assert.equal(activeTick,undefined);
+  assert.match(get('status').textContent,/Import failed:.*Previous data kept/);
+  assert.equal(get('comparison-status').textContent,comparisonStatus);
+  assert.equal(get('download').disabled,false);
+  assert.equal(get('pin').disabled,false);
+
+  // A late read must not replace a newer synthetic selection.
+  let finishRead;
+  const late = get('file').handlers.change({target:{value:'late.csv',files:[{size:35,
+    arrayBuffer:()=>new Promise(resolve=>{finishRead=resolve;}),
+    text:()=>new Promise(resolve=>{finishRead=resolve;})}]}});
+  click('example');
+  const afterNewer = get('status').textContent;
+  finishRead(new TextEncoder().encode('elapsed_ms,keyword,confidence,latency_ms\n0,start,0.7,1').buffer);
+  await late;
+  assert.equal(get('status').textContent,afterNewer);
+  assert.equal(get('comparison-status').textContent,comparisonStatus);
+
+  const invalidUtf8 = Uint8Array.from([0xEF,0xBB,0xBF,0xC0,0xAF]);
+  await get('file').handlers.change({target:{value:'bad-utf8.csv',files:[{size:invalidUtf8.length,
+    arrayBuffer:async()=>invalidUtf8.buffer,text:async()=>new TextDecoder().decode(invalidUtf8)}]}});
+  assert.match(get('status').textContent,/valid UTF-8/);
+  assert.equal(get('comparison-status').textContent,comparisonStatus);
+  assert.equal(get('download').disabled,false);
 
   click('download');
   assert.equal(download, 'edge-signal-comparison.md');
@@ -83,7 +117,7 @@ test('HTML entry point keeps comparison and download usable after an invalid imp
   setTarget('');
   assert.equal(get('latency-target-status').textContent, 'No p95 target set.');
   const manyCsv = 'elapsed_ms,keyword,confidence,latency_ms\n' + Array.from({length:30},(_,i)=>i+',extra'+i+',0.5,12').join('\n');
-  await get('file').handlers.change({target:{value:'sample.csv',files:[{size:manyCsv.length,text:async()=>manyCsv}]}});
+  await get('file').handlers.change({target:{value:'sample.csv',files:[csvFile(manyCsv)]}});
   assert.equal(get('keyword-rows').children.length, 25);
   assert.match(get('keyword-status').textContent,/25 of 35 keywords/);
   assert.match(get('workload-status').textContent,/100\.00%.*0 shared, 5 baseline-only, 30 candidate-only/);

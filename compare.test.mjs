@@ -40,6 +40,12 @@ test('CLI emits the shared aggregate report and distinguishes exit conditions', 
   assert.equal(invalidCsv.stdout,'');
   assert.match(invalidCsv.stderr,/Candidate input/);
   assert.doesNotMatch(invalidCsv.stderr,/private-name|private-raw-row/);
+  writeFileSync(candidate,Buffer.concat([Buffer.from(newCsv),Buffer.from([0xC0,0xAF])]));
+  const malformedBytes = run();
+  assert.equal(malformedBytes.status,2);
+  assert.equal(malformedBytes.stdout,'');
+  assert.match(malformedBytes.stderr,/Candidate input/);
+  assert.doesNotMatch(malformedBytes.stderr,/private-name|syntheticcandidate/);
 });
 
 test('CLI demo uses browser sample data with synthetic labels and target exit codes', () => {

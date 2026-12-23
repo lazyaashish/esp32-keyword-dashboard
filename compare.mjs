@@ -1,6 +1,6 @@
 import {constants} from 'node:fs';
 import {open} from 'node:fs/promises';
-import {sample, candidateSample, MAX_BYTES, comparisonMarkdown, latencyTargetStatus, parseCSV, parseLatencyTarget} from './telemetry.mjs';
+import {sample, candidateSample, MAX_BYTES, comparisonMarkdown, latencyTargetStatus, parseCSVBytes, parseLatencyTarget} from './telemetry.mjs';
 
 const help = 'Usage: node compare.mjs [--target <ms>] BASELINE.csv CANDIDATE.csv\n       node compare.mjs --demo [--target <ms>]';
 async function readSession(path) {
@@ -15,8 +15,7 @@ async function readSession(path) {
       size += bytesRead;
     }
     if (size > MAX_BYTES) throw Error('Input too large');
-    const csv = new TextDecoder('utf-8', {fatal:true}).decode(buffer.subarray(0,size));
-    return {kind:'imported',events:parseCSV(csv)};
+    return {kind:'imported',events:parseCSVBytes(buffer.subarray(0,size))};
   } finally {
     await file.close();
   }

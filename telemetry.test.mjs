@@ -108,3 +108,11 @@ test('workload mix does not round distinct distributions to exact equality or di
   assert.equal(compareWorkloadMix(Array(10000).fill(a), nearDisjoint).distance,.9999);
   assert.match(workloadMixText(Array(10000).fill(a),nearDisjoint),/99\.99%/);
 });
+
+test('byte parser accepts UTF-8 BOM and rejects invalid encoding and oversized payload', async () => {
+  const {parseCSVBytes, MAX_BYTES} = await import('./telemetry.mjs');
+  const text = '\uFEFF'+HEADER+'\r\n0,example,0.7,2.5';
+  assert.deepEqual(parseCSVBytes(new TextEncoder().encode(text)),parseCSV(text));
+  assert.throws(()=>parseCSVBytes(Uint8Array.of(0xC0,0xAF)),/valid UTF-8/);
+  assert.throws(()=>parseCSVBytes(new Uint8Array(MAX_BYTES+1)),/larger than 1 MB/);
+});

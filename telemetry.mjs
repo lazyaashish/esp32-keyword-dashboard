@@ -1,5 +1,13 @@
 export const HEADER = 'elapsed_ms,keyword,confidence,latency_ms';
 export const MAX_BYTES = 1_000_000;
+// Use the same strict decoder and byte bound for browser and CLI input.
+export function parseCSVBytes(bytes) {
+  if (bytes.byteLength > MAX_BYTES) throw Error('File is larger than 1 MB.');
+  let text;
+  try { text = new TextDecoder('utf-8', {fatal:true}).decode(bytes); }
+  catch { throw Error('CSV must be valid UTF-8.'); }
+  return parseCSV(text);
+}
 export function parseCSV(source) {
   const lines = source.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
   if (lines.shift() !== HEADER) throw Error('Header must be ' + HEADER);

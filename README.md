@@ -22,8 +22,13 @@ elapsed_ms,keyword,confidence,latency_ms
 
 Choose **Load synthetic comparison** for a deterministic example, or import a
 baseline CSV, select **Save current as baseline**, and import the candidate CSV.
-The latest completed run appears as the candidate. The baseline lives in this
-tab only. Changes are candidate minus baseline, using milliseconds for latency
+The latest completed run appears as the candidate. During replay, partial
+results are a preview and comparison/download are disabled. Choosing a CSV
+interrupts the replay and restores the previous completed candidate until a
+valid new CSV finishes importing. Invalid CSV/UTF-8 leaves that candidate
+unchanged. A later selection supersedes an earlier pending read. Browser and
+CLI both reject malformed UTF-8 rather than silently replacing bytes. The
+baseline lives in this tab only. Changes are candidate minus baseline, using milliseconds for latency
 and percentage points for confidence. For a meaningful comparison, capture the
 same workload under the same conditions; demo changes are not benchmarks.
 
